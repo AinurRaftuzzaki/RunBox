@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { usePlaygroundStore } from '../usePlaygroundStore';
+import { PLAYGROUND_TEMPLATES } from '../../data/templates';
+import { INITIAL_FILES, usePlaygroundStore } from '../usePlaygroundStore';
 
 describe('usePlaygroundStore', () => {
   beforeEach(() => {
     usePlaygroundStore.setState({
       mode: 'javascript',
       theme: 'dark',
+      files: INITIAL_FILES.map((f) => ({ ...f })),
       activeFileId: 'js-main',
       splitRatio: 52,
       consoleEntries: [],
@@ -43,5 +45,36 @@ describe('usePlaygroundStore', () => {
     expect(usePlaygroundStore.getState().splitRatio).toBe(20);
     usePlaygroundStore.getState().setSplitRatio(90);
     expect(usePlaygroundStore.getState().splitRatio).toBe(80);
+  });
+
+  it('creates, renames, and deletes files while protecting the last file in a mode', () => {
+    const store = usePlaygroundStore.getState();
+    const created = store.createFile('utils.js');
+    expect(created.name).toBe('utils.js');
+    expect(usePlaygroundStore.getState().activeFileId).toBe(created.id);
+
+    // Duplicate rename should fail
+    expect(usePlaygroundStore.getState().renameFile(created.id, 'main.js')).toBe(false);
+    // Valid rename succeeds
+    expect(usePlaygroundStore.getState().renameFile(created.id, 'helpers.js')).toBe(true);
+
+    // Deleting created file succeeds and falls back to remaining file
+    expect(usePlaygroundStore.getState().deleteFile(created.id)).toBe(true);
+    expect(usePlaygroundStore.getState().activeFileId).toBe('js-main');
+
+    // Cannot delete the last remaining file in javascript mode
+    expect(usePlaygroundStore.getState().deleteFile('js-main')).toBe(false);
+  });
+
+  it('loads a template and switches mode and active file', () => {
+    const canvasTemplate = PLAYGROUND_TEMPLATES.find(
+      (t) => t.id === 'animasi-canvas-web'
+    )!;
+    usePlaygroundStore.getState().loadTemplate(canvasTemplate);
+
+    const state = usePlaygroundStore.getState();
+    expect(state.mode).toBe('web');
+    expect(state.activeFileId).toBe(canvasTemplate.activeFileId);
+    expect(state.files.some((f) => f.content.includes('<canvas'))).toBe(true);
   });
 });
