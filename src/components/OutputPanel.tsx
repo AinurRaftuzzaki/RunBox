@@ -108,7 +108,12 @@ export function OutputPanel() {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed">
+      <div
+        role="log"
+        aria-live="polite"
+        aria-label="Output console"
+        className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed"
+      >
         {consoleEntries.length === 0 ? (
           <p className="text-slate-400 italic dark:text-slate-600">
             Belum ada output. Tekan Run atau Ctrl+Enter untuk menjalankan.

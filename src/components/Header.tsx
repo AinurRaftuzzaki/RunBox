@@ -16,10 +16,10 @@ import { usePlaygroundStore } from '../state/usePlaygroundStore';
 import type { PlaygroundMode } from '../types/playground';
 import { buildShareUrl, encodeWorkspaceToHash } from '../utils/shareUrl';
 
-const MODES: { id: PlaygroundMode; label: string }[] = [
-  { id: 'javascript', label: 'JavaScript' },
-  { id: 'python', label: 'Python' },
-  { id: 'web', label: 'Web' },
+const MODES: { id: PlaygroundMode; label: string; shortLabel: string }[] = [
+  { id: 'javascript', label: 'JavaScript', shortLabel: 'JS' },
+  { id: 'python', label: 'Python', shortLabel: 'Py' },
+  { id: 'web', label: 'Web', shortLabel: 'Web' },
 ];
 
 interface HeaderProps {
@@ -124,7 +124,8 @@ export function Header({ onRun, onStop }: HeaderProps) {
                 }`}
               >
                 <Code2 className="hidden h-3.5 w-3.5 md:block" aria-hidden="true" />
-                <span>{m.label}</span>
+                <span className="sm:hidden">{m.shortLabel}</span>
+                <span className="hidden sm:inline">{m.label}</span>
               </button>
             );
           })}

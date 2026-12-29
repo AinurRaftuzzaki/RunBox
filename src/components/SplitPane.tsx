@@ -56,6 +56,9 @@ export function SplitPane({
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       onRatioChange(clampSplitRatio(ratio + 2));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      onRatioChange(50);
     }
   };
 
