@@ -1,9 +1,20 @@
-import { Globe, Terminal, Trash2 } from 'lucide-react';
+import { AlertCircle, Clock, Globe, Info, Terminal, Trash2 } from 'lucide-react';
 import { usePlaygroundStore } from '../state/usePlaygroundStore';
+
+const TIMEOUT_OPTIONS = [
+  { label: '3s', value: 3000 },
+  { label: '5s', value: 5000 },
+  { label: '10s', value: 10000 },
+  { label: '30s', value: 30000 },
+];
 
 export function OutputPanel() {
   const mode = usePlaygroundStore((s) => s.mode);
+  const status = usePlaygroundStore((s) => s.status);
+  const timeoutMs = usePlaygroundStore((s) => s.timeoutMs);
+  const lastDurationMs = usePlaygroundStore((s) => s.lastDurationMs);
   const consoleEntries = usePlaygroundStore((s) => s.consoleEntries);
+  const setTimeoutMs = usePlaygroundStore((s) => s.setTimeoutMs);
   const clearConsole = usePlaygroundStore((s) => s.clearConsole);
 
   return (
@@ -24,18 +35,53 @@ export function OutputPanel() {
               <span>Console</span>
             </>
           )}
+
+          {status === 'running' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
+              Berjalan...
+            </span>
+          )}
+
+          {status === 'idle' && lastDurationMs !== null && mode !== 'web' && (
+            <span className="hidden rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-normal text-slate-600 sm:inline-block dark:bg-slate-800 dark:text-slate-400">
+              {lastDurationMs} ms
+            </span>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={clearConsole}
-          aria-label="Bersihkan console"
-          title="Bersihkan console"
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          <Trash2 className="h-3 w-3" aria-hidden="true" />
-          <span>Clear</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {mode !== 'web' && (
+            <label className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">Batas waktu eksekusi</span>
+              <select
+                aria-label="Batas waktu eksekusi"
+                value={timeoutMs}
+                onChange={(e) => setTimeoutMs(Number(e.target.value))}
+                disabled={status === 'running'}
+                className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                {TIMEOUT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <button
+            type="button"
+            onClick={clearConsole}
+            aria-label="Bersihkan console"
+            title="Bersihkan console"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
+            <span>Clear</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed">
@@ -50,35 +96,48 @@ export function OutputPanel() {
             Belum ada output. Tekan Run atau Ctrl+Enter untuk menjalankan.
           </p>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {consoleEntries.map((entry) => {
+              const rowBg =
+                entry.level === 'error'
+                  ? 'bg-rose-50/90 dark:bg-rose-950/35 border-l-2 border-rose-500'
+                  : entry.level === 'warn'
+                    ? 'bg-amber-50/90 dark:bg-amber-950/30 border-l-2 border-amber-500'
+                    : entry.level === 'info'
+                      ? 'bg-sky-50/70 dark:bg-sky-950/25 border-l-2 border-sky-500'
+                      : '';
+
               const colorClass =
                 entry.level === 'error'
-                  ? 'text-rose-600 dark:text-rose-400'
+                  ? 'text-rose-700 dark:text-rose-300'
                   : entry.level === 'warn'
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : entry.level === 'system'
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-800 dark:text-slate-200';
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : entry.level === 'info'
+                      ? 'text-sky-700 dark:text-sky-300'
+                      : entry.level === 'system'
+                        ? 'text-indigo-600 dark:text-indigo-400'
+                        : 'text-slate-800 dark:text-slate-200';
 
               return (
                 <li
                   key={entry.id}
-                  className={`flex items-start gap-2 rounded px-2 py-1 ${
-                    entry.level === 'error'
-                      ? 'bg-rose-50 dark:bg-rose-950/30'
-                      : ''
-                  }`}
+                  className={`flex items-start gap-2 rounded px-2 py-1 ${rowBg}`}
                 >
-                  <span className="shrink-0 select-none text-slate-400 dark:text-slate-600">
-                    &gt;
+                  <span className="mt-0.5 shrink-0 select-none text-slate-400 dark:text-slate-600">
+                    {entry.level === 'error' ? (
+                      <AlertCircle className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
+                    ) : entry.level === 'info' ? (
+                      <Info className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+                    ) : (
+                      '>'
+                    )}
                   </span>
-                  <span className={`whitespace-pre-wrap break-words ${colorClass}`}>
+                  <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${colorClass}`}>
                     {entry.message}
                   </span>
                   {entry.line !== undefined && (
-                    <span className="ml-auto shrink-0 text-[10px] text-slate-400">
-                      L{entry.line}
+                    <span className="ml-2 shrink-0 rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
+                      Baris {entry.line}
                     </span>
                   )}
                 </li>

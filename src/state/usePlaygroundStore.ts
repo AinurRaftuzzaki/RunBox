@@ -117,6 +117,8 @@ interface PlaygroundState {
   activeFileId: string;
   splitRatio: number;
   status: ExecutionStatus;
+  timeoutMs: number;
+  lastDurationMs: number | null;
   consoleEntries: ConsoleEntry[];
 
   setMode: (mode: PlaygroundMode) => void;
@@ -126,6 +128,8 @@ interface PlaygroundState {
   updateFileContent: (fileId: string, content: string) => void;
   setSplitRatio: (ratio: number) => void;
   setStatus: (status: ExecutionStatus) => void;
+  setTimeoutMs: (timeoutMs: number) => void;
+  setLastDurationMs: (durationMs: number | null) => void;
   addConsoleEntry: (level: ConsoleLevel, message: string, line?: number) => void;
   clearConsole: () => void;
 }
@@ -143,12 +147,14 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   activeFileId: 'js-main',
   splitRatio: 52,
   status: 'idle',
+  timeoutMs: 5000,
+  lastDurationMs: null,
   consoleEntries: [
     {
       id: 'welcome-sys',
       level: 'system',
       message:
-        'RunBox Fase 1 siap. Editor Monaco, tema, dan layout panel aktif. Eksekusi kode akan ditambahkan di Fase 2 & 3.',
+        'RunBox siap. Tekan Run (Ctrl+Enter) untuk menjalankan JavaScript di Web Worker terisolasi.',
       timestamp: Date.now(),
     },
   ],
@@ -191,6 +197,14 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
 
   setStatus: (status) => {
     set({ status });
+  },
+
+  setTimeoutMs: (timeoutMs) => {
+    set({ timeoutMs });
+  },
+
+  setLastDurationMs: (lastDurationMs) => {
+    set({ lastDurationMs });
   },
 
   addConsoleEntry: (level, message, line) => {

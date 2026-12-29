@@ -1,9 +1,10 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { CodeEditor } from './components/CodeEditor';
 import { FileTabs } from './components/FileTabs';
 import { Header } from './components/Header';
 import { OutputPanel } from './components/OutputPanel';
 import { SplitPane } from './components/SplitPane';
+import { JsRunner } from './execution/jsRunner';
 import { usePlaygroundStore } from './state/usePlaygroundStore';
 
 export function App() {
@@ -11,19 +12,82 @@ export function App() {
   const splitRatio = usePlaygroundStore((s) => s.splitRatio);
   const setSplitRatio = usePlaygroundStore((s) => s.setSplitRatio);
   const addConsoleEntry = usePlaygroundStore((s) => s.addConsoleEntry);
+  const clearConsole = usePlaygroundStore((s) => s.clearConsole);
   const setStatus = usePlaygroundStore((s) => s.setStatus);
+  const setLastDurationMs = usePlaygroundStore((s) => s.setLastDurationMs);
 
-  const handleRun = useCallback(() => {
-    addConsoleEntry(
-      'system',
-      `[Fase 1] Mode "${mode}" siap. Eksekusi kode akan diaktifkan di Fase 2 (JS Worker) & Fase 3 (Pyodide + Web).`
-    );
-  }, [addConsoleEntry, mode]);
+  const jsRunnerRef = useRef<JsRunner | null>(null);
+
+  const getJsRunner = useCallback(() => {
+    if (!jsRunnerRef.current) {
+      jsRunnerRef.current = new JsRunner();
+    }
+    return jsRunnerRef.current;
+  }, []);
 
   const handleStop = useCallback(() => {
+    jsRunnerRef.current?.stop();
     setStatus('idle');
-    addConsoleEntry('system', 'Eksekusi dihentikan.');
-  }, [addConsoleEntry, setStatus]);
+  }, [setStatus]);
+
+  const handleRun = useCallback(() => {
+    const state = usePlaygroundStore.getState();
+
+    if (state.mode === 'javascript') {
+      const activeFile =
+        state.files.find((f) => f.id === state.activeFileId) ??
+        state.files.find((f) => f.mode === 'javascript');
+
+      if (!activeFile) return;
+
+      clearConsole();
+      setLastDurationMs(null);
+      setStatus('running');
+
+      getJsRunner().run(
+        activeFile.content,
+        {
+          onOutput: (level, message, line) => {
+            addConsoleEntry(level, message, line);
+          },
+          onClear: () => {
+            clearConsole();
+          },
+          onComplete: (durationMs) => {
+            setStatus('idle');
+            if (durationMs !== undefined) {
+              setLastDurationMs(durationMs);
+            }
+          },
+          onError: (message, line) => {
+            setStatus('error');
+            addConsoleEntry('error', message, line);
+          },
+        },
+        { timeoutMs: state.timeoutMs }
+      );
+      return;
+    }
+
+    addConsoleEntry(
+      'system',
+      `Mode "${state.mode}" akan diaktifkan pada Fase 3 (Pyodide & Web Preview).`
+    );
+  }, [addConsoleEntry, clearConsole, getJsRunner, setLastDurationMs, setStatus]);
+
+  // Stop any running worker when switching away from JS or unmounting
+  useEffect(() => {
+    if (mode !== 'javascript') {
+      jsRunnerRef.current?.stop();
+      setStatus('idle');
+    }
+  }, [mode, setStatus]);
+
+  useEffect(() => {
+    return () => {
+      jsRunnerRef.current?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
