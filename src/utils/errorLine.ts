@@ -30,6 +30,26 @@ export function extractErrorLine(
 }
 
 /**
+ * Extracts a 1-based line number from a Python traceback string.
+ * Looks for the last `<exec>` or `<module>` frame in the traceback.
+ */
+export function extractPythonErrorLine(traceback: string | undefined): number | undefined {
+  if (!traceback) return undefined;
+
+  const pattern = /File "(?:<exec>|<string>|<module>)", line (\d+)/g;
+  let lastLine: number | undefined;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(traceback)) !== null) {
+    if (match[1]) {
+      lastLine = Number.parseInt(match[1], 10);
+    }
+  }
+
+  return lastLine;
+}
+
+/**
  * Safely formats any JavaScript value for console output inside a Worker.
  */
 export function formatConsoleArg(value: unknown, seen = new WeakSet<object>()): string {

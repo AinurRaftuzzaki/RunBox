@@ -1,5 +1,14 @@
-import { AlertCircle, Clock, Globe, Info, Terminal, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Clock,
+  Globe,
+  Info,
+  Loader2,
+  Terminal,
+  Trash2,
+} from 'lucide-react';
 import { usePlaygroundStore } from '../state/usePlaygroundStore';
+import { WebPreview } from './WebPreview';
 
 const TIMEOUT_OPTIONS = [
   { label: '3s', value: 3000 },
@@ -13,14 +22,16 @@ export function OutputPanel() {
   const status = usePlaygroundStore((s) => s.status);
   const timeoutMs = usePlaygroundStore((s) => s.timeoutMs);
   const lastDurationMs = usePlaygroundStore((s) => s.lastDurationMs);
+  const pythonStdin = usePlaygroundStore((s) => s.pythonStdin);
   const consoleEntries = usePlaygroundStore((s) => s.consoleEntries);
   const setTimeoutMs = usePlaygroundStore((s) => s.setTimeoutMs);
+  const setPythonStdin = usePlaygroundStore((s) => s.setPythonStdin);
   const clearConsole = usePlaygroundStore((s) => s.clearConsole);
 
   return (
     <section
       aria-label="Panel output"
-      className="flex h-full flex-col bg-slate-50 dark:bg-slate-950"
+      className="flex h-full min-h-0 flex-col bg-slate-50 dark:bg-slate-950"
     >
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-100/80 px-3 dark:border-slate-800 dark:bg-slate-900/70">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -34,6 +45,13 @@ export function OutputPanel() {
               <Terminal className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
               <span>Console</span>
             </>
+          )}
+
+          {status === 'loading' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+              Memuat Pyodide...
+            </span>
           )}
 
           {status === 'running' && (
@@ -59,7 +77,7 @@ export function OutputPanel() {
                 aria-label="Batas waktu eksekusi"
                 value={timeoutMs}
                 onChange={(e) => setTimeoutMs(Number(e.target.value))}
-                disabled={status === 'running'}
+                disabled={status === 'running' || status === 'loading'}
                 className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               >
                 {TIMEOUT_OPTIONS.map((opt) => (
@@ -84,13 +102,13 @@ export function OutputPanel() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed">
-        {mode === 'web' && (
-          <div className="mb-3 rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
-            Area Live Preview iframe ber-sandbox akan aktif pada Fase 3.
-          </div>
-        )}
+      {mode === 'web' && (
+        <div className="h-[58%] min-h-[160px] shrink-0 border-b border-slate-200 dark:border-slate-800">
+          <WebPreview />
+        </div>
+      )}
 
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed">
         {consoleEntries.length === 0 ? (
           <p className="text-slate-400 italic dark:text-slate-600">
             Belum ada output. Tekan Run atau Ctrl+Enter untuk menjalankan.
@@ -146,6 +164,21 @@ export function OutputPanel() {
           </ul>
         )}
       </div>
+
+      {mode === 'python' && (
+        <div className="shrink-0 border-t border-slate-200 bg-slate-100/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            Stdin (Input Python — satu baris per <code className="font-mono">input()</code>)
+            <textarea
+              rows={2}
+              value={pythonStdin}
+              onChange={(e) => setPythonStdin(e.target.value)}
+              placeholder="Contoh:&#10;Budi&#10;25"
+              className="mt-1 w-full resize-none rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:placeholder:text-slate-600"
+            />
+          </label>
+        </div>
+      )}
     </section>
   );
 }

@@ -119,6 +119,9 @@ interface PlaygroundState {
   status: ExecutionStatus;
   timeoutMs: number;
   lastDurationMs: number | null;
+  pythonStdin: string;
+  webPreviewDoc: string;
+  webRunId: string;
   consoleEntries: ConsoleEntry[];
 
   setMode: (mode: PlaygroundMode) => void;
@@ -130,6 +133,8 @@ interface PlaygroundState {
   setStatus: (status: ExecutionStatus) => void;
   setTimeoutMs: (timeoutMs: number) => void;
   setLastDurationMs: (durationMs: number | null) => void;
+  setPythonStdin: (stdin: string) => void;
+  setWebPreview: (doc: string, runId: string) => void;
   addConsoleEntry: (level: ConsoleLevel, message: string, line?: number) => void;
   clearConsole: () => void;
 }
@@ -149,6 +154,9 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   status: 'idle',
   timeoutMs: 5000,
   lastDurationMs: null,
+  pythonStdin: '',
+  webPreviewDoc: '',
+  webRunId: '',
   consoleEntries: [
     {
       id: 'welcome-sys',
@@ -205,6 +213,14 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
 
   setLastDurationMs: (lastDurationMs) => {
     set({ lastDurationMs });
+  },
+
+  setPythonStdin: (pythonStdin) => {
+    set({ pythonStdin });
+  },
+
+  setWebPreview: (webPreviewDoc, webRunId) => {
+    set({ webPreviewDoc, webRunId });
   },
 
   addConsoleEntry: (level, message, line) => {

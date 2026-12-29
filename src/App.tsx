@@ -5,6 +5,8 @@ import { Header } from './components/Header';
 import { OutputPanel } from './components/OutputPanel';
 import { SplitPane } from './components/SplitPane';
 import { JsRunner } from './execution/jsRunner';
+import { PyRunner } from './execution/pyRunner';
+import { buildWebPreviewDocument } from './execution/webBundler';
 import { usePlaygroundStore } from './state/usePlaygroundStore';
 
 export function App() {
@@ -15,8 +17,10 @@ export function App() {
   const clearConsole = usePlaygroundStore((s) => s.clearConsole);
   const setStatus = usePlaygroundStore((s) => s.setStatus);
   const setLastDurationMs = usePlaygroundStore((s) => s.setLastDurationMs);
+  const setWebPreview = usePlaygroundStore((s) => s.setWebPreview);
 
   const jsRunnerRef = useRef<JsRunner | null>(null);
+  const pyRunnerRef = useRef<PyRunner | null>(null);
 
   const getJsRunner = useCallback(() => {
     if (!jsRunnerRef.current) {
@@ -25,8 +29,16 @@ export function App() {
     return jsRunnerRef.current;
   }, []);
 
+  const getPyRunner = useCallback(() => {
+    if (!pyRunnerRef.current) {
+      pyRunnerRef.current = new PyRunner();
+    }
+    return pyRunnerRef.current;
+  }, []);
+
   const handleStop = useCallback(() => {
     jsRunnerRef.current?.stop();
+    pyRunnerRef.current?.stop();
     setStatus('idle');
   }, [setStatus]);
 
@@ -69,23 +81,96 @@ export function App() {
       return;
     }
 
-    addConsoleEntry(
-      'system',
-      `Mode "${state.mode}" akan diaktifkan pada Fase 3 (Pyodide & Web Preview).`
-    );
-  }, [addConsoleEntry, clearConsole, getJsRunner, setLastDurationMs, setStatus]);
+    if (state.mode === 'python') {
+      const activeFile =
+        state.files.find((f) => f.id === state.activeFileId) ??
+        state.files.find((f) => f.mode === 'python');
 
-  // Stop any running worker when switching away from JS or unmounting
+      if (!activeFile) return;
+
+      clearConsole();
+      setLastDurationMs(null);
+      setStatus('running');
+
+      const stdinLines =
+        state.pythonStdin.length > 0 ? state.pythonStdin.split(/\r?\n/) : [];
+
+      getPyRunner().run(
+        activeFile.content,
+        {
+          onOutput: (level, message, line) => {
+            addConsoleEntry(level, message, line);
+          },
+          onComplete: (durationMs) => {
+            setStatus('idle');
+            if (durationMs !== undefined) {
+              setLastDurationMs(durationMs);
+            }
+          },
+          onError: (message, line) => {
+            setStatus('error');
+            addConsoleEntry('error', message, line);
+          },
+        },
+        {
+          timeoutMs: state.timeoutMs,
+          stdinLines,
+          onLoading: (isLoading) => {
+            setStatus(isLoading ? 'loading' : 'running');
+          },
+        }
+      );
+      return;
+    }
+
+    if (state.mode === 'web') {
+      const webFiles = state.files.filter((f) => f.mode === 'web');
+      const html = webFiles
+        .filter((f) => f.language === 'html')
+        .map((f) => f.content)
+        .join('\n');
+      const css = webFiles
+        .filter((f) => f.language === 'css')
+        .map((f) => f.content)
+        .join('\n');
+      const js = webFiles
+        .filter((f) => f.language === 'javascript')
+        .map((f) => f.content)
+        .join('\n');
+
+      clearConsole();
+      setLastDurationMs(null);
+      setStatus('idle');
+
+      const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const doc = buildWebPreviewDocument({ html, css, js, runId });
+      setWebPreview(doc, runId);
+    }
+  }, [
+    addConsoleEntry,
+    clearConsole,
+    getJsRunner,
+    getPyRunner,
+    setLastDurationMs,
+    setStatus,
+    setWebPreview,
+  ]);
+
+  // Stop active workers when switching modes
   useEffect(() => {
     if (mode !== 'javascript') {
       jsRunnerRef.current?.stop();
-      setStatus('idle');
     }
+    if (mode !== 'python') {
+      pyRunnerRef.current?.stop();
+    }
+    setStatus('idle');
   }, [mode, setStatus]);
 
   useEffect(() => {
     return () => {
       jsRunnerRef.current?.stop();
+      pyRunnerRef.current?.stop();
     };
   }, []);
 

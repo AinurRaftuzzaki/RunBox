@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { extractErrorLine, formatConsoleArg } from '../errorLine';
+import {
+  extractErrorLine,
+  extractPythonErrorLine,
+  formatConsoleArg,
+} from '../errorLine';
 
 describe('extractErrorLine', () => {
   it('extracts line number from V8 anonymous stack frame with offset', () => {
@@ -21,6 +25,21 @@ describe('extractErrorLine', () => {
   it('returns undefined when stack has no matching frame', () => {
     expect(extractErrorLine(undefined)).toBeUndefined();
     expect(extractErrorLine('Error: something failed')).toBeUndefined();
+  });
+});
+
+describe('extractPythonErrorLine', () => {
+  it('extracts the last <exec> frame line number from Python traceback', () => {
+    const tb = `Traceback (most recent call last):
+  File "<exec>", line 2, in <module>
+  File "<exec>", line 5, in greet
+ZeroDivisionError: division by zero`;
+    expect(extractPythonErrorLine(tb)).toBe(5);
+  });
+
+  it('returns undefined when traceback has no exec frame', () => {
+    expect(extractPythonErrorLine(undefined)).toBeUndefined();
+    expect(extractPythonErrorLine('SyntaxError: invalid syntax')).toBeUndefined();
   });
 });
 
